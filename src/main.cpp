@@ -9,6 +9,8 @@ int main(){
 
     Player player(winSize);
 
+    sf::View camera(sf::FloatRect({0.f, 0.f}, {800.f, 600.f}));
+
     sf::Clock clock;
     while (window.isOpen()){
         float dt = clock.restart().asSeconds();
@@ -17,10 +19,12 @@ int main(){
                 window.close();
             }
         }
-        player.handleInput(dt);
+        player.handleInput(dt, winSize);
         player.update(dt);
+        camera.setCenter(player.getPos());
 
         window.clear();
+        window.setView(camera);
         player.draw(window);
         window.display();
     }

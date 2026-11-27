@@ -3,10 +3,10 @@
 #include <random>
 #include "player.hpp"
 
-int getRandom(int x, int y){
+float getRandom(int x, int y){
     std::random_device rd;
     std::mt19937 gen(rd());
-    std::uniform_int_distribution<> dist(x, y);
+    std::uniform_real_distribution<float> dist(x, y);
 
     return dist(gen);
 }
@@ -20,7 +20,7 @@ Player::Player(sf::Vector2u winSize)
     player.setScale(pScale);
 }
 
-void Player::handleInput(float dt){
+void Player::handleInput(float dt, sf::Vector2u winSize){
     using K = sf::Keyboard::Key;
     if (sf::Keyboard::isKeyPressed(K::W) && velocity <= maxVel) velocity += vSpeed * dt;
     if (sf::Keyboard::isKeyPressed(K::S) && velocity >= -maxVel) velocity -= vSpeed * dt;
@@ -28,15 +28,17 @@ void Player::handleInput(float dt){
     if (sf::Keyboard::isKeyPressed(K::A)) pAngle -= sf::degrees(turnSpeed * dt);
 
     shootCD -= dt;
+    spawnCD -= dt;
     if (sf::Keyboard::isKeyPressed(K::Space) && shootCD <= 0.f){
         shoot();
         shootCD = fireRate;
     }
 
-    if (sf::Keyboard::isKeyPressed(K::R)){
-        enemies.emplace_back(RockType::Big, sf::Vector2f({300.f, 300.f}));
-        enemies.emplace_back(RockType::Medium, sf::Vector2f({400.f, 300.f}));
-        enemies.emplace_back(RockType::Small, sf::Vector2f({500.f, 300.f}));
+    if (sf::Keyboard::isKeyPressed(K::R) && spawnCD <= 0.f){
+        enemies.emplace_back(RockType::Big, sf::Vector2f({getRandom(getPos().x - winSize.x / 2.f, getPos().x + winSize.x / 2.f), getRandom(getPos().y - winSize.y / 2.f, getPos().y + winSize.y / 2.f)}));
+        enemies.emplace_back(RockType::Medium, sf::Vector2f({getRandom(getPos().x - winSize.x / 2.f, getPos().x + winSize.x / 2.f), getRandom(getPos().y - winSize.y / 2.f, getPos().y + winSize.y / 2.f)}));
+        enemies.emplace_back(RockType::Small, sf::Vector2f({getRandom(getPos().x - winSize.x / 2.f, getPos().x + winSize.x / 2.f), getRandom(getPos().y - winSize.y / 2.f, getPos().y + winSize.y / 2.f)}));
+        spawnCD = 2;
     }
 }
 
@@ -73,9 +75,10 @@ void Player::update(float dt){
             if (e.getBounds().findIntersection(b.getBounds())){
                 e.takeDamage(damage);
                 b.markHit();
-                
+
                 e.setShootPos(player.getPosition());
-                e.setKnockBackVel(getRandom(50, 50));  //Knockback Velocity
+                e.setKnockBackVel(getRandom(20, 40));  //Knockback Velocity
+                e.addRotSpeed(.2f);
                 break;
             }
         }

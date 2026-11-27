@@ -10,14 +10,17 @@ class Player{
         Player(sf::Vector2u winSize);
         void update(float dt);
         void spawnEnemies();
-        void handleInput(float dt);
+        void handleInput(float dt, sf::Vector2u winSize);
         void draw(sf::RenderTarget &target) const;
+        
+        sf::Vector2f getPos() const {return player.getPosition();}
     private:
         void shoot();
 
         std::vector<Bullet> bullets;
         std::vector<Enemy> enemies;
         float shootCD = 0.f;
+        float spawnCD = 0.f;
         static constexpr float fireRate = 0.25f;
 
         float pSize = 25.f;

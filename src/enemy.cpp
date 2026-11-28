@@ -1,16 +1,8 @@
 #include <algorithm>
 #include <cmath>
-#include <random>
 #include "enemy.hpp"
 #include "bullet.hpp"
-
-float getRandomAngle(int x, int y){
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> dist(x, y);
-
-    return dist(gen);
-}
+#include "random.hpp"
 
 Enemy::Enemy(RockType t, sf::Vector2f startPos)
     :type(t), rock(statsFor(t).radius), health(statsFor(t).health), 
@@ -20,34 +12,40 @@ Enemy::Enemy(RockType t, sf::Vector2f startPos)
     rock.setPosition(startPos);
     rock.setFillColor(sf::Color(255, 255, 255, 0));
 
-    float s = spriteStatsFor(t).size;
+    float s = statsFor(t).size;
     rockSprite.setOrigin(rockSprite.getLocalBounds().size / 2.f);
     rockSprite.setScale({s, s});
     rockSprite.setPosition(startPos);
-    rockSprite.setRotation(sf::degrees(getRandomAngle(0, 180)));
+
+    driftVel = sf::Vector2f{getRandom(10, 30), 0.f}.rotatedBy(sf::degrees(getRandom(0, 360)));
+    rotSpeed = getRandom(-30, 30);
 }
 
 void Enemy::update(float dt){
-    velocity *= std::exp(-damper * dt);
-    rotSpeed *= std::exp(-rotDamper * dt);
-    if (std::abs(velocity) <= 0.01f) velocity = 0.f;
-    if (std::abs(rotSpeed) <= 0.01f) rotSpeed = 0.f;
+    driftVel *= std::exp(-rockDamper * dt);
+    rotSpeed *= std::exp(-rockDamper * dt);
+    knockVel *= std::exp(-knockDamper * dt);
+    if (knockVel.lengthSquared() < 1.f) knockVel = {0.f, 0.f};
+    rotSpeed *= std::exp(-spinDamper * dt);
 
+    rock.move((driftVel + knockVel) * dt);
     rockSprite.setPosition(rock.getPosition());
-    rockSprite.rotate(sf::degrees(rotSpeed));
+    rockSprite.rotate(sf::degrees(rotSpeed * dt));
+}
+
+void Enemy::applyKnockBack(sf::Vector2f from, float strength){
+    sf::Vector2f dif = rock.getPosition() - from;
+    if (dif.lengthSquared() < 0.0001f) return;
+    knockVel += dif.normalized() * strength / statsFor(type).size;
+}
+
+void Enemy::addSpin(float degrees){
+    if (std::abs(rotSpeed) <= 4.f) 
+        rotSpeed = std::clamp(rotSpeed + degrees, -maxSpin, maxSpin);
 }
 
 void Enemy::takeDamage(int damage){
     health -= damage;
-}
-
-void Enemy::knockBack(sf::Vector2f pPos, float dt){
-    sf::Vector2f ePos = rock.getPosition();
-    sf::Vector2f posDif = pPos - ePos;
-    float angRad = std::atan2(posDif.y, posDif. x);
-
-    sf::Vector2f foward(std::cos(angRad), std::sin(angRad));
-    rock.move(-foward*velocity*dt);
 }
 
 void Enemy::draw(sf::RenderTarget &target) const{

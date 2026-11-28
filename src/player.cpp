@@ -2,14 +2,7 @@
 #include <algorithm>
 #include <random>
 #include "player.hpp"
-
-float getRandom(int x, int y){
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> dist(x, y);
-
-    return dist(gen);
-}
+#include "random.hpp"
 
 Player::Player(sf::Vector2u winSize)
     : player(Assets::texture("/sprites/ship.png"))
@@ -60,13 +53,26 @@ void Player::update(float dt){
     for (auto &b:bullets) b.update(dt);
     
     //Enemies
+    std::vector<Enemy> spawned;
     for (auto &e:enemies){
         e.update(dt);
-        e.knockBack(e.getShootPos(), dt);
+
+        if (e.isDead()){
+            if (auto next = Enemy::smallerType(e.getType())){
+                sf::Vector2f p = e.getPosition();
+                spawned.emplace_back(*next, p + sf::Vector2f({getRandom(-40, 40), getRandom(-40, 40)}));
+                spawned.emplace_back(*next, p + sf::Vector2f({getRandom(-40, 40), getRandom(-40, 40)}));
+            }
+        }
     }
+
     enemies.erase(std::remove_if(enemies.begin(), enemies.end(), [](const Enemy &e){
         return e.isDead();
     }), enemies.end());
+
+    enemies.insert(enemies.end(),
+        std::make_move_iterator(spawned.begin()),
+        std::make_move_iterator(spawned.end()));
 
     //Collision
     for (auto &e:enemies){
@@ -74,11 +80,9 @@ void Player::update(float dt){
             if (e.isDead()) continue;
             if (e.getBounds().findIntersection(b.getBounds())){
                 e.takeDamage(damage);
+                e.applyKnockBack(b.getPos(), getRandom(25, 75));
+                e.addSpin(getRandom(-5, 5));
                 b.markHit();
-
-                e.setShootPos(player.getPosition());
-                e.setKnockBackVel(getRandom(20, 40));  //Knockback Velocity
-                e.addRotSpeed(.2f);
                 break;
             }
         }
